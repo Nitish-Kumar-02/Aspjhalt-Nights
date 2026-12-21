@@ -1,0 +1,503 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Asphalt Nights</title>
+<style>
+:root{
+  /* layout: fixed canvas stage, HUD overlaid top, controls hint bottom */
+  --bg:#0b0d14; --fg:#e8ecf4; --muted:#8891a7;
+  --accent:#ff3d6e; --accent2:#2de6c8; --panel:#12151f; --border:#232838;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#eef0f5; --fg:#161a24; --muted:#5a6377;
+    --accent:#d4204e; --accent2:#0e9c86; --panel:#ffffff; --border:#d7dbe6;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#eef0f5; --fg:#161a24; --muted:#5a6377;
+  --accent:#d4204e; --accent2:#0e9c86; --panel:#ffffff; --border:#d7dbe6;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+  padding-block:16px;
+  min-height:100%;
+  display:flex; flex-direction:column; align-items:center; gap:12px;
+}
+h1{
+  font-size:22px; font-weight:500; margin:0; letter-spacing:0.5px;
+  color:var(--fg);
+}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted); font-size:13px; margin:0 0 4px; text-align:center; max-width:560px;}
+.stage{
+  position:relative; width:100%; max-width:720px; aspect-ratio: 720/480;
+  background:#1a1f16; border-radius:12px; border:0.5px solid var(--border);
+  overflow:hidden;
+}
+canvas{position:absolute; inset:0; width:100%; height:100%; display:block;}
+.hud{
+  position:absolute; top:10px; left:10px; right:10px;
+  display:flex; justify-content:space-between; align-items:flex-start;
+  pointer-events:none; font-variant-numeric: tabular-nums;
+}
+.hud-card{
+  background:color-mix(in srgb, var(--panel) 80%, transparent);
+  border:0.5px solid var(--border); border-radius:8px;
+  padding:6px 10px; font-size:13px; color:var(--fg);
+}
+.stars{letter-spacing:2px; color:var(--accent); font-size:14px;}
+.stars .off{color:var(--muted); opacity:.35;}
+.overlay{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:14px; text-align:center;
+  background:color-mix(in srgb, var(--bg) 78%, transparent);
+  padding:24px;
+}
+.overlay h2{font-size:20px; font-weight:500; margin:0;}
+.overlay p{font-size:13px; color:var(--muted); margin:0; max-width:380px;}
+button{
+  font-family:inherit; font-size:14px; font-weight:500;
+  background:var(--accent); color:#fff; border:none;
+  padding:10px 22px; border-radius:999px; cursor:pointer;
+}
+button:active{transform:scale(0.97);}
+button.secondary{
+  background:transparent; color:var(--fg); border:0.5px solid var(--border-strong, var(--border));
+}
+.controls-row{
+  display:flex; gap:16px; flex-wrap:wrap; justify-content:center;
+  font-size:12px; color:var(--muted); max-width:560px; text-align:center;
+}
+.key{
+  display:inline-block; border:0.5px solid var(--border); border-radius:4px;
+  padding:1px 6px; margin:0 2px; color:var(--fg); font-family:ui-monospace,monospace;
+  font-size:11px;
+}
+.touchpad{
+  display:none; position:absolute; bottom:12px; left:12px; right:12px;
+  justify-content:space-between; align-items:flex-end; pointer-events:none;
+}
+.touchpad.show{display:flex;}
+.tp-btn{
+  pointer-events:auto; width:56px; height:56px; border-radius:50%;
+  background:color-mix(in srgb, var(--panel) 70%, transparent);
+  border:0.5px solid var(--border); color:var(--fg);
+  display:flex; align-items:center; justify-content:center; font-size:20px;
+  user-select:none; -webkit-user-select:none;
+}
+.tp-dpad{display:grid; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(2,56px); gap:6px;}
+.tp-dpad .tp-btn:nth-child(1){grid-column:2; grid-row:1;}
+.tp-dpad .tp-btn:nth-child(2){grid-column:1; grid-row:2;}
+.tp-dpad .tp-btn:nth-child(3){grid-column:3; grid-row:2;}
+.tp-dpad .tp-btn:nth-child(4){grid-column:2; grid-row:2;}
+@media (max-width:560px){
+  .controls-row{display:none;}
+  .touchpad.show{display:flex;}
+}
+</style>
+
+<h1>Asphalt <span>Nights</span></h1>
+<p class="sub">An original top-down chaos-city driver. Run deliveries for cash, dodge the beat cops, and keep your heat low.</p>
+
+<div class="stage" id="stage">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="hud-card">Cash <span id="cash" style="color:var(--accent2)">$0</span></div>
+    <div class="hud-card">Heat <span class="stars" id="stars"></span></div>
+  </div>
+  <div class="overlay" id="startOverlay">
+    <h2>Welcome to Asphalt Nights</h2>
+    <p>Drive to the glowing pickup, then rush the delivery marker before the clock runs out. Bump the beat cops too much and they'll come looking.</p>
+    <button id="startBtn">Start driving</button>
+  </div>
+  <div class="overlay" id="bustedOverlay" hidden>
+    <h2 id="bustedTitle">Busted</h2>
+    <p id="bustedText">The beat cops boxed you in.</p>
+    <div style="font-size:13px;color:var(--muted)">Final take: <span id="finalCash" style="color:var(--accent2)">$0</span></div>
+    <button id="retryBtn">Try again</button>
+  </div>
+  <div class="touchpad" id="touchpad">
+    <div class="tp-dpad">
+      <div class="tp-btn" data-k="up">&#9650;</div>
+      <div class="tp-btn" data-k="left">&#9664;</div>
+      <div class="tp-btn" data-k="right">&#9654;</div>
+      <div class="tp-btn" data-k="down">&#9660;</div>
+    </div>
+    <div class="tp-btn" data-k="brake" style="width:64px;height:64px;font-size:12px;">BRAKE</div>
+  </div>
+</div>
+
+<div class="controls-row">
+  <span><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> or arrows to drive</span>
+  <span><span class="key">space</span> handbrake</span>
+  <span>Stay inside the city blocks — sidewalks slow you down</span>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 720, H = 480;
+  canvas.width = W; canvas.height = H;
+
+  const WORLD_W = 1800, WORLD_H = 1200;
+  const BLOCK = 200;
+
+  // ---- City generation: grid of blocks separated by roads ----
+  const buildings = [];
+  (function genCity(){
+    for(let gx=0; gx<WORLD_W/BLOCK; gx++){
+      for(let gy=0; gy<WORLD_H/BLOCK; gy++){
+        const bx = gx*BLOCK+22, by = gy*BLOCK+22;
+        const bw = BLOCK-44, bh = BLOCK-44;
+        const hue = 150 + ((gx*7+gy*13)%40);
+        buildings.push({x:bx,y:by,w:bw,h:bh,hue});
+      }
+    }
+  })();
+
+  function roadRects(){
+    // open lanes running through each block gap - used for pedestrian wander bounds only
+    return null;
+  }
+
+  // ---- Entities ----
+  const player = {
+    x: WORLD_W/2, y: WORLD_H/2, angle:0, speed:0, vx:0, vy:0,
+    maxSpeed:4.2, accel:0.16, friction:0.93, turn:0.055, w:22,h:12
+  };
+
+  const keys = {};
+  let handbrake = false;
+
+  const peds = [];
+  for(let i=0;i<22;i++){
+    peds.push(spawnPed());
+  }
+  function spawnPed(){
+    return {
+      x: Math.random()*WORLD_W, y: Math.random()*WORLD_H,
+      a: Math.random()*Math.PI*2, t:0, speed: 0.4+Math.random()*0.3,
+      hue: Math.floor(Math.random()*360), alive:true
+    };
+  }
+
+  const cops = [];
+  function spawnCop(nearPlayer){
+    let x,y;
+    if(nearPlayer && Math.random()<0.7){
+      x = player.x + (Math.random()<0.5?-1:1)*(300+Math.random()*200);
+      y = player.y + (Math.random()<0.5?-1:1)*(300+Math.random()*200);
+    } else {
+      x = Math.random()*WORLD_W; y = Math.random()*WORLD_H;
+    }
+    cops.push({x,y,angle:0,speed:0,maxSpeed:3.4, state:'patrol', patrolA: Math.random()*Math.PI*2});
+  }
+
+  let heat = 0; // 0..5
+  let cash = 0;
+  let running = false;
+  let gameOver = false;
+
+  // Jobs: pickup then dropoff
+  let job = null;
+  function newJob(){
+    const pickup = {x: Math.random()*WORLD_W, y: Math.random()*WORLD_H};
+    let dropoff;
+    do {
+      dropoff = {x: Math.random()*WORLD_W, y: Math.random()*WORLD_H};
+    } while(Math.hypot(dropoff.x-pickup.x, dropoff.y-pickup.y) < 500);
+    job = {phase:'pickup', pickup, dropoff, reward: 80 + Math.floor(Math.random()*120)};
+  }
+
+  function isOnRoad(x,y){
+    // true if within a road gap (not inside a building rect)
+    for(const b of buildings){
+      if(x > b.x-8 && x < b.x+b.w+8 && y > b.y-8 && y < b.y+b.h+8) return false;
+    }
+    return true;
+  }
+
+  function resetGame(){
+    player.x = WORLD_W/2; player.y = WORLD_H/2; player.angle=0; player.speed=0;
+    cash = 0; heat = 0; cops.length = 0;
+    spawnCop(false); spawnCop(false);
+    newJob();
+    gameOver = false;
+  }
+
+  // ---- Input ----
+  window.addEventListener('keydown', e=>{
+    keys[e.key.toLowerCase()] = true;
+    if(e.key === ' ') handbrake = true;
+    if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
+  });
+  window.addEventListener('keyup', e=>{
+    keys[e.key.toLowerCase()] = false;
+    if(e.key === ' ') handbrake = false;
+  });
+
+  const touchState = {up:false,down:false,left:false,right:false,brake:false};
+  function bindTouch(el, key){
+    const set = v => (e)=>{ e.preventDefault(); touchState[key]=v; };
+    el.addEventListener('touchstart', set(true), {passive:false});
+    el.addEventListener('touchend', set(false), {passive:false});
+    el.addEventListener('touchcancel', set(false), {passive:false});
+    el.addEventListener('mousedown', set(true));
+    window.addEventListener('mouseup', set(false));
+  }
+  document.querySelectorAll('.tp-btn').forEach(el=>{
+    bindTouch(el, el.dataset.k);
+  });
+  if('ontouchstart' in window){
+    document.getElementById('touchpad').classList.add('show');
+  }
+
+  function inputUp(){ return keys['w']||keys['arrowup']||touchState.up; }
+  function inputDown(){ return keys['s']||keys['arrowdown']||touchState.down; }
+  function inputLeft(){ return keys['a']||keys['arrowleft']||touchState.left; }
+  function inputRight(){ return keys['d']||keys['arrowright']||touchState.right; }
+  function inputBrake(){ return handbrake || touchState.brake; }
+
+  // ---- Update ----
+  function update(){
+    if(!running || gameOver) return;
+
+    // player physics
+    if(inputUp()) player.speed = Math.min(player.maxSpeed, player.speed + player.accel);
+    else if(inputDown()) player.speed = Math.max(-player.maxSpeed*0.6, player.speed - player.accel);
+    else player.speed *= player.friction;
+
+    if(inputBrake()) player.speed *= 0.85;
+
+    const turnFactor = Math.min(1, Math.abs(player.speed)/1.2);
+    if(inputLeft()) player.angle -= player.turn * turnFactor * (player.speed<0?-1:1);
+    if(inputRight()) player.angle += player.turn * turnFactor * (player.speed<0?-1:1);
+
+    const onRoad = isOnRoad(player.x, player.y);
+    const effSpeed = player.speed * (onRoad ? 1 : 0.4);
+
+    player.x += Math.cos(player.angle) * effSpeed * 6;
+    player.y += Math.sin(player.angle) * effSpeed * 6;
+    player.x = Math.max(10, Math.min(WORLD_W-10, player.x));
+    player.y = Math.max(10, Math.min(WORLD_H-10, player.y));
+
+    // pedestrians wander, flee if player close & fast
+    for(const p of peds){
+      if(!p.alive) continue;
+      const d = Math.hypot(p.x-player.x, p.y-player.y);
+      if(d < 90 && Math.abs(player.speed) > 1.2){
+        p.a = Math.atan2(p.y-player.y, p.x-player.x);
+        p.speed = 1.6;
+      } else {
+        p.t += 0.02;
+        if(Math.random()<0.01) p.a += (Math.random()-0.5)*1.2;
+        p.speed = 0.4+Math.sin(p.t)*0.1;
+      }
+      p.x += Math.cos(p.a)*p.speed;
+      p.y += Math.sin(p.a)*p.speed;
+      p.x = Math.max(0,Math.min(WORLD_W,p.x));
+      p.y = Math.max(0,Math.min(WORLD_H,p.y));
+
+      if(d < 22 && Math.abs(player.speed) > 1.5){
+        p.alive = false;
+        addHeat(1);
+      }
+    }
+
+    // job logic
+    if(job){
+      const target = job.phase === 'pickup' ? job.pickup : job.dropoff;
+      const d = Math.hypot(player.x-target.x, player.y-target.y);
+      if(d < 36){
+        if(job.phase === 'pickup'){
+          job.phase = 'dropoff';
+        } else {
+          cash += job.reward;
+          newJob();
+        }
+      }
+    }
+
+    // cops
+    for(const c of cops){
+      const d = Math.hypot(c.x-player.x, c.y-player.y);
+      if(heat > 0 && d < 420){
+        c.state = 'chase';
+      } else if(d > 600){
+        c.state = 'patrol';
+      }
+      if(c.state === 'chase'){
+        const ang = Math.atan2(player.y-c.y, player.x-c.x);
+        c.angle += (ang - c.angle) * 0.08;
+        c.speed = Math.min(c.maxSpeed * (0.85+heat*0.05), c.speed + 0.15);
+      } else {
+        c.patrolA += (Math.random()-0.5)*0.05;
+        c.angle += (c.patrolA - c.angle)*0.03;
+        c.speed = 1.1;
+      }
+      c.x += Math.cos(c.angle)*c.speed;
+      c.y += Math.sin(c.angle)*c.speed;
+      c.x = Math.max(10,Math.min(WORLD_W-10,c.x));
+      c.y = Math.max(10,Math.min(WORLD_H-10,c.y));
+
+      if(d < 24 && c.state==='chase'){
+        bust();
+      }
+    }
+
+    // heat decay when no cops chasing
+    if(!cops.some(c=>c.state==='chase')){
+      heatCooldown += 1;
+      if(heatCooldown > 180){ heat = Math.max(0, heat-1); heatCooldown = 0; }
+    } else {
+      heatCooldown = 0;
+    }
+  }
+  let heatCooldown = 0;
+
+  function addHeat(n){
+    heat = Math.min(5, heat+n);
+    if(cops.length < 2+heat) spawnCop(true);
+    document.getElementById('stars').innerHTML =
+      Array.from({length:5}, (_,i)=> `<span class="${i<heat?'':'off'}">&#9733;</span>`).join('');
+  }
+  addHeat(0);
+
+  function bust(){
+    gameOver = true;
+    running = false;
+    document.getElementById('bustedTitle').textContent = 'Busted';
+    document.getElementById('bustedText').textContent = 'The beat cops boxed you in.';
+    document.getElementById('finalCash').textContent = '$'+cash;
+    document.getElementById('bustedOverlay').hidden = false;
+  }
+
+  // ---- Render ----
+  function worldToScreen(x,y){
+    const cx = Math.max(W/2, Math.min(WORLD_W-W/2, player.x));
+    const cy = Math.max(H/2, Math.min(WORLD_H-H/2, player.y));
+    return { x: x - cx + W/2, y: y - cy + H/2 };
+  }
+
+  function draw(){
+    ctx.fillStyle = '#20281c';
+    ctx.fillRect(0,0,W,H);
+
+    const camOrigin = worldToScreen(0,0);
+
+    // roads (ground beneath gaps) - draw asphalt everywhere, buildings on top
+    ctx.fillStyle = '#2c2f33';
+    ctx.fillRect(camOrigin.x, camOrigin.y, WORLD_W, WORLD_H);
+
+    // lane markings
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.setLineDash([14,14]);
+    ctx.lineWidth = 2;
+    for(let gx=0; gx<=WORLD_W/BLOCK; gx++){
+      const sx = camOrigin.x + gx*BLOCK;
+      ctx.beginPath(); ctx.moveTo(sx,camOrigin.y); ctx.lineTo(sx,camOrigin.y+WORLD_H); ctx.stroke();
+    }
+    for(let gy=0; gy<=WORLD_H/BLOCK; gy++){
+      const sy = camOrigin.y + gy*BLOCK;
+      ctx.beginPath(); ctx.moveTo(camOrigin.x,sy); ctx.lineTo(camOrigin.x+WORLD_W,sy); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // buildings
+    for(const b of buildings){
+      const s = worldToScreen(b.x,b.y);
+      if(s.x+b.w < 0 || s.x > W || s.y+b.h < 0 || s.y > H) continue;
+      ctx.fillStyle = `hsl(${b.hue}, 18%, 22%)`;
+      ctx.fillRect(s.x, s.y, b.w, b.h);
+      ctx.strokeStyle = `hsl(${b.hue}, 18%, 14%)`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(s.x, s.y, b.w, b.h);
+      // a few window lights
+      ctx.fillStyle = 'rgba(255,220,140,0.5)';
+      for(let i=0;i<4;i++){
+        const wx = s.x+10+(i%2)*(b.w-24);
+        const wy = s.y+10+Math.floor(i/2)*(b.h-24);
+        ctx.fillRect(wx,wy,10,10);
+      }
+    }
+
+    // job markers
+    if(job){
+      const target = job.phase==='pickup' ? job.pickup : job.dropoff;
+      const s = worldToScreen(target.x, target.y);
+      const pulse = 14 + Math.sin(Date.now()/200)*4;
+      ctx.strokeStyle = job.phase==='pickup' ? '#2de6c8' : '#ff3d6e';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(s.x, s.y, pulse, 0, Math.PI*2); ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI*2); ctx.fill();
+    }
+
+    // pedestrians
+    for(const p of peds){
+      if(!p.alive) continue;
+      const s = worldToScreen(p.x,p.y);
+      if(s.x<-10||s.x>W+10||s.y<-10||s.y>H+10) continue;
+      ctx.fillStyle = `hsl(${p.hue},50%,60%)`;
+      ctx.beginPath(); ctx.arc(s.x,s.y,4,0,Math.PI*2); ctx.fill();
+    }
+
+    // cops
+    for(const c of cops){
+      const s = worldToScreen(c.x,c.y);
+      drawCar(s.x,s.y,c.angle, c.state==='chase' ? '#3b6fe0' : '#555f73', c.state==='chase');
+    }
+
+    // player
+    const ps = worldToScreen(player.x,player.y);
+    drawCar(ps.x,ps.y,player.angle,'#ff3d6e', false);
+
+    document.getElementById('cash').textContent = '$'+cash;
+  }
+
+  function drawCar(x,y,angle,color,flash){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(angle);
+    if(flash && Math.floor(Date.now()/150)%2===0){
+      ctx.fillStyle = '#e0453f';
+    } else {
+      ctx.fillStyle = color;
+    }
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(-11,-6,22,12,3) : ctx.rect(-11,-6,22,12);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(2,-5,6,10);
+    ctx.restore();
+  }
+
+  function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    document.getElementById('startOverlay').hidden = true;
+    resetGame();
+    running = true;
+  });
+  document.getElementById('retryBtn').addEventListener('click', ()=>{
+    document.getElementById('bustedOverlay').hidden = true;
+    resetGame();
+    running = true;
+  });
+
+  resetGame();
+  draw();
+  loop();
+})();
+</script>
+
+</body></html>
